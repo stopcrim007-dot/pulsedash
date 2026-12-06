@@ -4,6 +4,7 @@ import Header from './components/Header.jsx'
 import MetricCard from './components/MetricCard.jsx'
 import AgentLog from './components/AgentLog.jsx'
 import CommandBar from './components/CommandBar.jsx'
+import CommandPalette from './components/CommandPalette.jsx'
 import { useLiveMetrics } from './hooks/useLiveMetrics.js'
 import { latest } from './data/mock.js'
 
@@ -21,6 +22,7 @@ export default function App() {
   const [refreshing, setRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState(clockNow)
   const [toast, setToast] = useState(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
   const toastTimer = useRef(null)
   const spinTimer = useRef(null)
   const purgeArmed = useRef(false)
@@ -62,6 +64,18 @@ export default function App() {
   useEffect(() => () => {
     clearTimeout(toastTimer.current)
     clearTimeout(spinTimer.current)
+  }, [])
+
+  // ⌘K / Ctrl+K toggles the command palette (the dock hint is a real button too).
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   return (
@@ -136,7 +150,17 @@ export default function App() {
         className="pointer-events-none fixed inset-x-0 bottom-0 z-40 h-24 bg-linear-to-t from-ink to-transparent"
       />
 
-      <CommandBar onAction={handleAction} />
+      <CommandBar onAction={handleAction} onOpenPalette={() => setPaletteOpen(true)} />
+
+      <AnimatePresence>
+        {paletteOpen && (
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            onAction={handleAction}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Toast: enters and exits the same way (bottom), transition not keyframes */}
       <AnimatePresence>

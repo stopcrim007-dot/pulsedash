@@ -1,54 +1,7 @@
 import { motion, useReducedMotion } from 'motion/react';
+import { COMMANDS } from '../commands.jsx';
 
-const ACTIONS = [
-  {
-    id: 'restart',
-    label: 'Restart Worker',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3 12a9 9 0 1 0 2.64-6.36" />
-        <path d="M3 4v5h5" />
-      </svg>
-    ),
-  },
-  {
-    id: 'purge',
-    label: 'Purge Cache',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M3 6h18" />
-        <path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" />
-        <path d="M19 6l-1 14a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1L5 6" />
-        <path d="M10 11v6" />
-        <path d="M14 11v6" />
-      </svg>
-    ),
-  },
-  {
-    id: 'snapshot',
-    label: 'Snapshot',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z" />
-        <circle cx="12" cy="13.5" r="3.5" />
-      </svg>
-    ),
-  },
-  {
-    id: 'stream',
-    label: 'Stream Logs',
-    icon: (
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M4 6h16" />
-        <path d="M4 12h10" />
-        <path d="M4 18h16" />
-        <circle cx="18" cy="12" r="1.4" />
-      </svg>
-    ),
-  },
-];
-
-export default function CommandBar({ onAction }) {
+export default function CommandBar({ onAction, onOpenPalette }) {
   const reduceMotion = useReducedMotion()
   // Hover lift is motion — only on devices with a real hovering pointer.
   const finePointer =
@@ -65,7 +18,7 @@ export default function CommandBar({ onAction }) {
       animate={{ opacity: 1, y: 0 }}
       transition={reduceMotion ? { duration: 0 } : { duration: 0.4, ease: [0.32, 0.72, 0, 1] }}
     >
-      {ACTIONS.map((action) => (
+      {COMMANDS.map((action) => (
         <motion.button
           key={action.id}
           type="button"
@@ -85,9 +38,14 @@ export default function CommandBar({ onAction }) {
 
       <span className="mx-1 hidden h-5 w-px bg-hairline sm:block" aria-hidden="true" />
 
-      <kbd className="mr-2.5 hidden font-mono text-[10px] text-muted sm:block" aria-hidden="true">
+      <button
+        type="button"
+        onClick={onOpenPalette}
+        aria-label="Open command palette (Cmd+K)"
+        className="mr-2.5 hidden rounded-full px-2 py-1 font-mono text-[10px] text-muted transition-colors hover:bg-panel-2 hover:text-text sm:block"
+      >
         ⌘&nbsp;K
-      </kbd>
+      </button>
     </motion.div>
   );
 }

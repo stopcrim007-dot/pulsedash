@@ -1,57 +1,33 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { makeSeries, nextPoint, makeLogBatch } from '../data/mock.js'
+import { createMockTelemetrySource } from '../data/telemetrySource.js'
 
-const TICK_MS = 1600
-const KEYS = ['ttft', 'gpu', 'sessions']
-
-function snapshot(envId) {
-  return Object.fromEntries(KEYS.map((k) => [k, makeSeries(envId, k)]))
-}
+const LOG_LIMIT = 14
 
 /**
- * Simulated live telemetry: regenerates series when the environment changes
- * and appends a jittered point every TICK_MS. `refresh()` forces a fresh read.
+ * Потребитель TelemetrySource: хук не знает, мок это или реальный адаптер,
+ * он только рендерит снимки и подписывается на события источника.
  */
-export function useLiveMetrics(envId) {
-  const [series, setSeries] = useState(() => snapshot(envId))
-  const [logs, setLogs] = useState(() => makeLogBatch())
+export function useLiveMetrics(envId, source) {
+  const srcRef = useRef(source)
+  if (!srcRef.current) srcRef.current = createMockTelemetrySource()
+  const src = srcRef.current
+
+  const [series, setSeries] = useState(() => src.seed(envId))
+  const [logs, setLogs] = useState(() => [])
   const [pulsedAt, setPulsedAt] = useState(() => Date.now())
-  const envRef = useRef(envId)
 
   useEffect(() => {
-    if (envRef.current === envId) return
-    envRef.current = envId
-    setSeries(snapshot(envId))
-    setPulsedAt(Date.now())
-  }, [envId])
-
-  useEffect(() => {
-    const id = setInterval(() => {
-      setSeries((prev) =>
-        Object.fromEntries(
-          KEYS.map((k) => {
-            const arr = prev[k]
-            return [k, [...arr.slice(1), nextPoint(envRef.current, k, arr[arr.length - 1])]]
-          }),
-        ),
-      )
-    }, TICK_MS)
-    return () => clearInterval(id)
-  }, [])
-
-  // New agent calls drift into the log so the list feels alive.
-  useEffect(() => {
-    const id = setInterval(() => {
-      setLogs((prev) => [makeLogBatch(1)[0], ...prev].slice(0, 14))
-    }, 7000)
-    return () => clearInterval(id)
-  }, [])
+    const stop = src.start(envId, {
+      onSeries: setSeries,
+      onLogs: (batch) => setLogs((prev) => [...batch, ...prev].slice(0, LOG_LIMIT)),
+    })
+    return stop
+  }, [envId, src])
 
   const refresh = useCallback(() => {
-    setSeries(snapshot(envRef.current))
-    setLogs(makeLogBatch())
+    src.refresh()
     setPulsedAt(Date.now())
-  }, [])
+  }, [src])
 
   return { series, logs, refresh, pulsedAt }
 }
