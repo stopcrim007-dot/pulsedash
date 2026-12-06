@@ -1,51 +1,145 @@
-# PulseNode (pulsedash)
+# PulseNode
 
-Дашборд мониторинга LLM-инференса и AI-агентов: KPI-метрики (TTFT p50,
-GPU Load, Active Sessions), живой журнал действий агентов и command-палитра.
-Все телеметрические данные сейчас — **симуляция** (детерминированный
-random-walk по окружению Production/Staging/Local + live-jitter).
+**English** | [Русский](README.ru.md)
 
-## Стек
+> **Operational Telemetry Dashboard for AI Agents & LLM Nodes**
 
-React 19 · Vite 8 · Tailwind 4 (`@theme`-токены в `src/index.css`) · motion
-(анимации, `useReducedMotion`). Без роутера и стейт-менеджера — состояние
-локальное, Single screen.
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
+[![Vitest](https://img.shields.io/badge/tests-14_passing-729B1B?logo=vitest&logoColor=white)](tests/)
+![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
 
-## Запуск
+PulseNode is a single-screen operational dashboard that shows what your
+LLM inference fleet and AI agents are doing right now: time-to-first-token,
+GPU load, active sessions, and a live agent action log — wrapped in a
+calm, instrument-panel UI with a command palette.
+
+![PulseNode desktop dashboard](docs/assets/preview-desktop.png)
+
+| Mobile (390×844) | Confirm dialogs |
+|---|---|
+| ![PulseNode mobile](docs/assets/preview-mobile.png) | ![PulseNode interaction](docs/assets/preview-interaction.png) |
+
+## Features
+
+- **Instrument-panel UI** — metric cards with sparkline series, live agent
+  log, environment switcher (Production / Staging / Local), all styled with
+  Tailwind 4 `@theme` tokens and a project design system.
+- **`TelemetrySource` data contract** — the UI consumes a transport-agnostic
+  interface (`seed` / `start` / `refresh`); the mock adapter is swapped for a
+  real backend adapter without touching the hook or components.
+- **⌘K Command Palette + Dock** — one shared command list drives both the
+  bottom dock panel and the command palette (substring filter, ↑↓ / Enter /
+  Esc). Destructive actions (Purge Cache) require an explicit confirm.
+- **Accessibility & motion** — full `prefers-reduced-motion` support,
+  ARIA roles on the palette and dock, keyboard-first interaction.
+- **Mobile-first responsive layout** — verified at 390×844 and 1440×900.
+
+## Quick Start
 
 ```bash
+# local development
 npm install
-npm run dev        # http://localhost:5173
-npm run build      # static build в dist/
-npm test           # vitest run (jsdom)
+npm run dev          # http://localhost:5173
+
+# tests (vitest + jsdom + @testing-library/react)
+npm test             # 14/14 passing
+
+# production build
+npm run build
 ```
 
-## Архитектура данных
+### Docker
 
-UI не знает источник чисел: хук `useLiveMetrics` потребляет **TelemetrySource**
-(контракт в `src/data/telemetrySource.js`):
+```bash
+docker compose up -d    # serves dist/ via nginx on http://localhost:8088
+```
 
-- `seed(envId)` — начальный снимок метрик для первой отрисовки;
-- `start(envId, {onSeries, onLogs}) -> stop` — подписка на события окружения;
-- `refresh()` — принудительная регенерация (кнопка Refresh / ⌘K).
+Port 8088 is chosen to avoid clashing with a local inference server on 8080.
 
-Мок-адаптер `createMockTelemetrySource()` живёт там же. Реальный адаптер
-(SSE/WebSocket/poll к метрикам инференс-стенда) подключается заменой источника
-в `useLiveMetrics(envId, source)` без правок хука и компонентов.
+## Connecting Real Data
 
-## Команды
+All telemetry currently comes from a deterministic mock (random-walk + live
+jitter). The dashboard never talks to the transport directly — it consumes a
+**TelemetrySource** contract defined in `src/data/telemetrySource.js`:
 
-Единый список `src/commands.jsx` используют dock-панель (`CommandBar`) и
-command-палитра (`CommandPalette`, открывается по ⌘K / Ctrl+K или клику по
-hint-кнопке в dock): фильтр по подстроке, навигация ↑↓, Enter — выполнить,
-Esc — закрыть. Деструктивные действия (Purge Cache) подтверждаются вторым
-нажатием (confirm-window через toast), как и в dock-панели.
+```js
+// contract (JS, no types)
+{
+  id: string,
+  seed(envId) -> { ttft: number[], gpu: number[], sessions: number[] },
+  start(envId, { onSeries(seriesMap), onLogs(batch) }) -> stop(),
+  refresh(),
+}
+```
 
-## Тесты
+Rules a real adapter (SSE / WebSocket / poll) must follow:
 
-`tests/` — vitest + jsdom + @testing-library/react:
+- `seed()` returns the last known snapshot (or zeroed arrays) — never throws
+  on an empty cache;
+- `start()` emits `onSeries` **only** with data of the requested environment
+  and returns a `stop()` that detaches every listener;
+- `refresh()` is a user-initiated regeneration that emits the same events.
 
-- `commands.test.js` — чистая фильтрация команд;
-- `useLiveMetrics.test.jsx` — контракт TelemetrySource (seed/start/stop/refresh,
-  лимит логов 14) на фейковом источнике с ручными эмиссиями;
-- `CommandPalette.test.jsx` — фильтр, клавиши (Enter/стрелки/Esc), пустая выдача.
+Wiring a live backend is a one-line change in the hook call:
+
+```jsx
+// src/App.jsx — swap the mock for your adapter
+import { useLiveMetrics } from './hooks/useLiveMetrics.js'
+import { createWsTelemetrySource } from './data/wsTelemetrySource.js'
+
+const source = useMemo(
+  () => createWsTelemetrySource({ url: 'wss://metrics.internal/stream' }),
+  [],
+)
+const { series, logs, pulsedAt, refresh } = useLiveMetrics(envId, source)
+```
+
+A minimal WebSocket adapter sketch:
+
+```js
+export function createWsTelemetrySource({ url, retryMs = 2000 }) {
+  let ws = null
+  let handlers = null
+
+  return {
+    id: 'ws',
+    seed: () => ({ ttft: [], gpu: [], sessions: [] }), // last cached snapshot in a real impl
+    start(envId, h) {
+      handlers = h
+      const connect = () => {
+        ws = new WebSocket(url)
+        ws.onmessage = (e) => {
+          const msg = JSON.parse(e.data)
+          if (msg.env !== envId) return           // only this environment
+          if (msg.type === 'series') h.onSeries(msg.data)
+          if (msg.type === 'logs') h.onLogs(msg.data)
+        }
+        ws.onclose = () => setTimeout(connect, retryMs)
+      }
+      connect()
+      return () => { if (ws) { ws.onclose = null; ws.close() } }
+    },
+    refresh() { if (ws) ws.send(JSON.stringify({ type: 'refresh' })) },
+  }
+}
+```
+
+## Project Layout
+
+```
+src/
+  App.jsx                    single-screen layout + ⌘K wiring
+  commands.jsx               shared command list + pure filterCommands
+  components/                Header, MetricCard, AgentLog, CommandBar, CommandPalette
+  data/
+    telemetrySource.js       data-layer contract + mock adapter
+    mock.js                  deterministic random-walk generator
+  hooks/useLiveMetrics.js    consumes TelemetrySource; UI-agnostic
+tests/                       vitest: contract, filtering, palette keys
+docs/assets/                 README screenshots
+```
+
+## License
+
+[MIT © 2026](LICENSE)
