@@ -1,0 +1,91 @@
+@import "tailwindcss";
+
+@theme {
+  /* PulseNode instrument palette */
+  --color-ink: #0e1216;        /* page background */
+  --color-panel: #151b21;      /* card / panel surface */
+  --color-panel-2: #1a222a;    /* raised / hover surface */
+  --color-hairline: #242e38;   /* 1px structural dividers */
+  --color-text: #e7edf3;       /* primary text */
+  --color-muted: #8b98a5;      /* secondary text */
+  --color-signal: #46d5b3;     /* live / ok teal */
+  --color-warn: #f2a93b;       /* attention amber */
+  --color-error: #f26d5b;      /* fault coral */
+
+  --font-display: "Space Grotesk", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --radius-card: 0.75rem;      /* 12px panels */
+  --radius-control: 0.5rem;    /* 8px buttons/inputs */
+}
+
+html {
+  background: var(--color-ink);
+}
+
+body {
+  margin: 0;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Subtle instrument-grid texture, kept faint on purpose */
+.app-shell {
+  background-image:
+    radial-gradient(1200px 500px at 50% -10%, rgba(70, 213, 179, 0.05), transparent 60%),
+    linear-gradient(rgba(36, 46, 56, 0.28) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(36, 46, 56, 0.28) 1px, transparent 1px);
+  background-size: 100% 100%, 44px 44px, 44px 44px;
+}
+
+/* Live-connection pulse core: compositor-only, linear (ambient/constant motion) */
+@keyframes pulse-ring {
+  0%   { transform: scale(1);   opacity: 0.55; }
+  70%  { transform: scale(2.4); opacity: 0; }
+  100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes pulse-core {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.55; }
+}
+.pulse-ring {
+  animation: pulse-ring 2.2s linear infinite;
+}
+.pulse-core {
+  animation: pulse-core 2.2s ease-in-out infinite;
+}
+
+@keyframes spin-once {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.spinning {
+  animation: spin-once 0.6s cubic-bezier(0.23, 1, 0.32, 1) 1;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
