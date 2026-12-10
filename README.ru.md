@@ -8,11 +8,14 @@
 [![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
 [![Vitest](https://img.shields.io/badge/tests-14_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 ![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-online-brightgreen?logo=github&logoColor=white)](https://stopcrim007-dot.github.io/pulsedash/)
 
 PulseNode — одноэкранный операционный дашборд, который показывает, что прямо
 сейчас делает ваш парк LLM-инференса и AI-агенты: time-to-first-token, загрузка
 GPU, активные сессии и живой журнал действий агентов — в спокойном UI «приборной
 панели» с командной палитрой.
+
+🔗 **[Интерактивное Live Demo](https://stopcrim007-dot.github.io/pulsedash/)** — попробуйте командную палитру `⌘K`, переключение сред и живую телеметрию прямо в браузере.
 
 ![Дашборд PulseNode на десктопе](docs/assets/preview-desktop.png)
 

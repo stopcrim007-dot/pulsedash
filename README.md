@@ -8,11 +8,14 @@
 [![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
 [![Vitest](https://img.shields.io/badge/tests-14_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 ![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
+[![Live Demo](https://img.shields.io/badge/Live_Demo-online-brightgreen?logo=github&logoColor=white)](https://stopcrim007-dot.github.io/pulsedash/)
 
 PulseNode is a single-screen operational dashboard that shows what your
 LLM inference fleet and AI agents are doing right now: time-to-first-token,
 GPU load, active sessions, and a live agent action log — wrapped in a
 calm, instrument-panel UI with a command palette.
+
+🔗 **[Interactive Live Demo](https://stopcrim007-dot.github.io/pulsedash/)** — try the `⌘K` command palette, environment switcher, and live mock telemetry directly in your browser.
 
 ![PulseNode desktop dashboard](docs/assets/preview-desktop.png)
 
