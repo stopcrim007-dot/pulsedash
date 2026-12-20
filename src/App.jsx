@@ -7,6 +7,7 @@ import CommandBar from './components/CommandBar.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import { useLiveMetrics } from './hooks/useLiveMetrics.js'
 import { latest } from './data/mock.js'
+import { METRIC_LABELS, METRIC_SUBLABELS, t, LANG_STORAGE_KEY } from './i18n.js'
 
 const EASE_OUT = [0.23, 1, 0.32, 1]
 
@@ -19,6 +20,13 @@ function clockNow() {
 export default function App() {
   const reduce = useReducedMotion()
   const [envId, setEnvId] = useState('production')
+  const [lang, setLang] = useState(() => {
+    try {
+      return localStorage.getItem(LANG_STORAGE_KEY) || 'en'
+    } catch {
+      return 'en'
+    }
+  })
   const [refreshing, setRefreshing] = useState(false)
   const [lastUpdated, setLastUpdated] = useState(clockNow)
   const [toast, setToast] = useState(null)
@@ -66,6 +74,15 @@ export default function App() {
     clearTimeout(spinTimer.current)
   }, [])
 
+  // Persist the chosen language across reloads.
+  useEffect(() => {
+    try {
+      localStorage.setItem(LANG_STORAGE_KEY, lang)
+    } catch {
+      /* noop */
+    }
+  }, [lang])
+
   // ⌘K / Ctrl+K toggles the command palette (the dock hint is a real button too).
   useEffect(() => {
     const onKey = (e) => {
@@ -93,16 +110,18 @@ export default function App() {
           onRefresh={handleRefresh}
           refreshing={refreshing}
           lastUpdated={lastUpdated}
+          lang={lang}
+          onLangChange={setLang}
         />
 
         <main id="main" className="mt-6">
           {/* Metric cards — one orchestrated mount stagger (30–80ms) */}
-          <section aria-label="Metrics" className="grid gap-4 sm:grid-cols-3">
+          <section aria-label="Metrics" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard
               id="ttft"
               index={0}
-              label="Token Latency"
-              sublabel="TTFT · p50"
+              label={t(METRIC_LABELS.ttft, lang)}
+              sublabel={t(METRIC_SUBLABELS.ttft, lang)}
               unit="ms"
               series={series.ttft}
               envId={envId}
@@ -110,8 +129,8 @@ export default function App() {
             <MetricCard
               id="gpu"
               index={1}
-              label="GPU Load"
-              sublabel="2× MI50 · avg"
+              label={t(METRIC_LABELS.gpu, lang)}
+              sublabel={t(METRIC_SUBLABELS.gpu, lang)}
               unit="%"
               series={series.gpu}
               envId={envId}
@@ -120,10 +139,19 @@ export default function App() {
             <MetricCard
               id="sessions"
               index={2}
-              label="Active Sessions"
-              sublabel="concurrent inference"
+              label={t(METRIC_LABELS.sessions, lang)}
+              sublabel={t(METRIC_SUBLABELS.sessions, lang)}
               unit=""
               series={series.sessions}
+              envId={envId}
+            />
+            <MetricCard
+              id="tps"
+              index={3}
+              label={t(METRIC_LABELS.tps, lang)}
+              sublabel={t(METRIC_SUBLABELS.tps, lang)}
+              unit="tok/s"
+              series={series.tps}
               envId={envId}
             />
           </section>

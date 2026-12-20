@@ -7,9 +7,9 @@ export const ENVIRONMENTS = [
 ]
 
 const PROFILES = {
-  production: { ttft: 184, gpu: 78, sessions: 14, jitter: 0.06 },
-  staging: { ttft: 262, gpu: 41, sessions: 5, jitter: 0.1 },
-  local: { ttft: 96, gpu: 63, sessions: 2, jitter: 0.16 },
+  production: { ttft: 184, gpu: 78, sessions: 14, tps: 100, jitter: 0.06 },
+  staging: { ttft: 262, gpu: 41, sessions: 5, tps: 92, jitter: 0.1 },
+  local: { ttft: 96, gpu: 63, sessions: 2, tps: 105, jitter: 0.16 },
 }
 
 export const SERIES_LENGTH = 28
@@ -34,7 +34,7 @@ function seedOf(envId) {
 export function makeSeries(envId, key, count = SERIES_LENGTH) {
   const p = PROFILES[envId]
   const rand = mulberry32(seedOf(envId + key))
-  const range = { ttft: [40, 520], gpu: [4, 99], sessions: [0, 32] }[key]
+  const range = { ttft: [40, 520], gpu: [4, 99], sessions: [0, 32], tps: [65, 145] }[key]
   const out = []
   let v = p[key]
   for (let i = 0; i < count; i++) {
@@ -48,7 +48,7 @@ export function makeSeries(envId, key, count = SERIES_LENGTH) {
 /** One more point on the walk (used by the live tick). */
 export function nextPoint(envId, key, prev) {
   const p = PROFILES[envId]
-  const range = { ttft: [40, 520], gpu: [4, 99], sessions: [0, 32] }[key]
+  const range = { ttft: [40, 520], gpu: [4, 99], sessions: [0, 32], tps: [65, 145] }[key]
   let v = prev + (Math.random() - 0.5) * 2 * p[key] * p.jitter * 1.4
   v = Math.min(range[1], Math.max(range[0], v))
   return key === 'sessions' ? Math.round(v) : v

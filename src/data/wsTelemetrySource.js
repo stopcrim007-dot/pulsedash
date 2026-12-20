@@ -2,7 +2,7 @@
  * wsTelemetrySource — WebSocket-адаптер TelemetrySource для реального бэкенда.
  *
  * Потребляет JSON-пакеты вида (контракт из README, «TelemetrySource»):
- *   { env, type: 'series', data: { ttft: number[], gpu: number[], sessions: number[] } }
+ *   { env, type: 'series', data: { ttft: number[], gpu: number[], sessions: number[], tps: number[] } }
  *   { env, type: 'logs',   data: [ { id, ts, level, msg }, ... ] }
  *
  * Реализует контракт из telemetrySource.js (seed / start / refresh), поэтому
@@ -14,10 +14,11 @@
  * фабрику WebSocket (WebSocketFactory) — по умолчанию используется глобальный.
  */
 import { METRIC_KEYS } from './telemetrySource.js'
+import { SERIES_LENGTH } from './mock.js'
 
-/** Пустой снимок для seed() — никогда не бросает на пустом кэше. */
+/** Пустой снимок для seed() — нули длины SERIES_LENGTH (без NaN до первого пакета). */
 function emptySnapshot() {
-  return Object.fromEntries(METRIC_KEYS.map((k) => [k, []]))
+  return Object.fromEntries(METRIC_KEYS.map((k) => [k, new Array(SERIES_LENGTH).fill(0)]))
 }
 
 /**

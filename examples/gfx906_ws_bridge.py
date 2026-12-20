@@ -5,7 +5,7 @@ gfx906_ws_bridge — мост реальной телеметрии 2× AMD Inst
 
 Транслирует метрики в контракт WebSocket-сообщений дашборда (README → TelemetrySource):
 
-    {"env": "local", "type": "series", "data": {"ttft": [...], "gpu": [...], "sessions": [...]}}
+    {"env": "local", "type": "series", "data": {"ttft": [...], "gpu": [...], "sessions": [...], "tps": [...]}}
     {"env": "local", "type": "logs",   "data": [{"id": "...", "ts": "...", "level": "info|warn", "msg": "..."}]}
 
 Запуск (только aiohttp):
@@ -19,6 +19,8 @@ gfx906_ws_bridge — мост реальной телеметрии 2× AMD Inst
   • температура : .../device/hwmon/hwmon*/temp1_input   (миллиградусы C)
   • мощность    : .../device/hwmon/hwmon*/power1_input (µW; gfx906 не имеет power1_average)
   • движок      : GET http://127.0.0.1:8080/v1/models (статус ONLINE/OFFLINE, имя модели, latency мс)
+  • tok/s       : GET http://127.0.0.1:8080/metrics (gauge llamacpp:predicted_tokens_seconds или
+                  дельта счётчиков); фолбэк — хвост логов контейнера (podman logs) при простое /metrics
 
 События в logs: смена статуса движка, пересечение температуры > 75 °C,
 рост HBM2 > 90 % (edge-триггер, без спама) + периодальная сводка телеметрии.
@@ -29,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import glob
 import json
+import re
 import time
 from collections import deque
 from pathlib import Path
@@ -46,12 +49,20 @@ ENV_ID = "local"                    # окружение PulseNode, которо
 
 ENGINE_URL = "http://127.0.0.1:8080/v1/models"
 ENGINE_TIMEOUT_S = 1.0              # таймаут опроса движка
+METRICS_URL = "http://127.0.0.1:8080/metrics"   # Prometheus-эндпоинт движка
+METRICS_TIMEOUT_S = 0.5             # таймаут опроса /metrics
 TICK_S = 2.0                        # период опроса движка / тика телеметрии
 SERIES_LEN = 28                     # длина серии (совпадает с SERIES_LENGTH в mock.js)
 
 TEMP_ALERT_C = 75.0                 # порог температуры для события в logs
 VRAM_ALERT_PCT = 90.0               # порог HBM2 для события в logs
 LOG_EVERY_S = 10.0                  # периодическая сводка телеметрии в AgentLog
+
+# Фолбэк tok/s через логи контейнера (когда /metrics недоступен):
+CONTAINER_LOGS = ("ruby-llm", "ruby-qwen4", "llama-muse")  # имена контейнеров по приоритету
+LOG_TAIL_LINES = 30                 # строк хвоста логов на чтение
+LOG_TIMEOUT_S = 1.0                 # таймаут `podman logs`
+LOG_FRESH_S = 6.0                   # «свежая генерация»: завершённый запрос мельче этого
 
 
 # --------------------------------------------------------------------------- #
@@ -188,6 +199,147 @@ async def poll_engine(session: aiohttp.ClientSession):
 
 
 # --------------------------------------------------------------------------- #
+#  Скорость генерации (tok/s): /metrics → delta-счётчики → фолбэк по логам
+# --------------------------------------------------------------------------- #
+def parse_prometheus_metrics(text: str) -> dict:
+    """Разбор Prometheus-текста → {имя_метрики: значение} (первые встреченные).
+
+    Строки вида ``llamacpp:tokens_predicted_total 397634`` или с label-блоком
+    ``ruby_slots{slot="0"} 1``; строки ``#`` (HELP/TYPE) и пустые пропускаются.
+    """
+    out: dict = {}
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        name, _, value = line.rpartition(" ")
+        name = name.split("{", 1)[0].strip()
+        if not name:
+            continue
+        try:
+            out.setdefault(name, float(value))
+        except ValueError:
+            continue
+    return out
+
+
+def parse_metrics_tps(metrics: dict, prev: dict | None) -> float | None:
+    """tok/s из Prometheus-метрик. None — если источник неинформативен.
+
+    Приоритет 1: gauge ``llamacpp:predicted_tokens_seconds`` (мгновенная скорость).
+    Приоритет 2: дельта счётчиков tokens_predicted_total /
+    tokens_predicted_seconds_total между тиками (нужен prev-снимок и рост обоих).
+    """
+    gauge = metrics.get("llamacpp:predicted_tokens_seconds")
+    if gauge is not None and gauge > 0:
+        return gauge
+    if prev:
+        d_tok = metrics.get("llamacpp:tokens_predicted_total", 0.0) - prev.get("llamacpp:tokens_predicted_total", 0.0)
+        d_sec = metrics.get("llamacpp:tokens_predicted_seconds_total", 0.0) - prev.get("llamacpp:tokens_predicted_seconds_total", 0.0)
+        if d_tok > 0 and d_sec > 0:
+            return d_tok / d_sec
+    return None
+
+
+# Последняя строка завершённого запроса Ruby/llama.cpp:
+#   "... 3354 generated (stop), 136.1 tok/s, sampled, ..."
+_LOG_TPS_RE = re.compile(r"(\d+(?:\.\d+)?)\s*tok/s")
+
+
+def parse_log_tps(log_text: str) -> float | None:
+    """Последнее значение tok/s из хвоста логов движка (eval-time строки Ruby)."""
+    last = None
+    for line in log_text.splitlines():
+        m = _LOG_TPS_RE.search(line)
+        if m:
+            last = float(m.group(1))
+    return last
+
+
+async def read_container_logs_tps() -> float | None:
+    """Фолбэк: хвост логов контейнера движка → последняя скорость генерации.
+
+    ``podman logs --tail N <container>`` через asyncio.create_subprocess_exec
+    (таймаут LOG_TIMEOUT_S). Перебирает CONTAINER_LOGS по приоритету; None,
+    если ни один контейнер не отдал значение.
+    """
+    for container in CONTAINER_LOGS:
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                "podman", "logs", "--tail", str(LOG_TAIL_LINES), container,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+        except (OSError, ValueError):
+            continue
+        try:
+            stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=LOG_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            try:
+                proc.kill()
+            except OSError:
+                pass
+            continue
+        tps = parse_log_tps(stdout.decode("utf-8", errors="replace"))
+        if tps is not None:
+            return tps
+    return None
+
+
+async def read_decode_tps(session: aiohttp.ClientSession, state: dict) -> float:
+    """Скорость генерации (tok/s) без генерации тестовых запросов — только пассивное чтение.
+
+    Цепочка приоритетов:
+      1. GET /metrics (таймаут METRICS_TIMEOUT_S): gauge
+         ``llamacpp:predicted_tokens_seconds``, иначе дельта счётчиков
+         tokens_predicted_total / tokens_predicted_seconds_total между тиками.
+      2. Фолбэк по логам контейнера (если /metrics отдал 404/недоступен) при
+         активном соединении на 8080 ИЛИ свежей генерации за LOG_FRESH_S секунд.
+      3. Иначе (движок в простое) — 0.0.
+    Состояние в ``state``: prev-снимок метрик, время последней генерации,
+    время последней успешной попытки чтения логов (анти-spam).
+    """
+    established = count_established_8080()
+    now = time.monotonic()
+
+    # --- приоритет 1: Prometheus /metrics ---
+    metrics = None
+    try:
+        timeout = aiohttp.ClientTimeout(total=METRICS_TIMEOUT_S)
+        async with session.get(METRICS_URL, timeout=timeout) as resp:
+            if resp.status == 200:
+                metrics = parse_prometheus_metrics(await resp.text())
+    except (aiohttp.ClientError, asyncio.TimeoutError, OSError, ValueError):
+        metrics = None
+
+    if metrics is not None:
+        state["metrics_ok_at"] = now
+        tps = parse_metrics_tps(metrics, state.get("prev_metrics"))
+        state["prev_metrics"] = metrics
+        if tps is not None:
+            if tps > 0:
+                state["last_gen_at"] = now
+            return tps
+        # /metrics доступен, но скорость сейчас не определить (движок в простое
+        # либо первый тик после старта) — логи не читаем, возвращаем 0.
+        return 0.0
+
+    # --- приоритет 2: фолбэк по логам контейнера ---
+    fresh = (now - state.get("last_gen_at", 0.0)) <= LOG_FRESH_S
+    active = established > 0
+    # анти-spam: не дёргаем podman чаще, чем раз в LOG_FRESH_S секунд
+    if (active or fresh) and (now - state.get("logs_attempt_at", 0.0)) >= LOG_FRESH_S:
+        state["logs_attempt_at"] = now
+        tps = await read_container_logs_tps()
+        if tps is not None:
+            state["last_gen_at"] = now
+            return tps
+
+    # --- приоритет 3: простой ---
+    return 0.0
+
+
+# --------------------------------------------------------------------------- #
 #  Состояние моста
 # --------------------------------------------------------------------------- #
 class Bridge:
@@ -195,13 +347,15 @@ class Bridge:
         self.ttft = deque([0.0] * SERIES_LEN, maxlen=SERIES_LEN)
         self.gpu = deque([0.0] * SERIES_LEN, maxlen=SERIES_LEN)
         self.sessions = deque([0] * SERIES_LEN, maxlen=SERIES_LEN)
+        self.tps = deque([0.0] * SERIES_LEN, maxlen=SERIES_LEN)
         self.clients: set[web.WebSocketResponse] = set()
         self.log_seq = 0
 
-    def push_series(self, ttft: float, gpu: float, sessions: int):
+    def push_series(self, ttft: float, gpu: float, sessions: int, tps: float):
         self.ttft.append(ttft)
         self.gpu.append(gpu)
         self.sessions.append(sessions)
+        self.tps.append(tps)
 
     def series_packet(self) -> dict:
         return {
@@ -211,6 +365,7 @@ class Bridge:
                 "ttft": list(self.ttft),
                 "gpu": list(self.gpu),
                 "sessions": list(self.sessions),
+                "tps": list(self.tps),
             },
         }
 
@@ -247,19 +402,22 @@ async def telemetry_loop(bridge: Bridge, session: aiohttp.ClientSession):
     prev_temp_above = False
     prev_vram_above = False
     last_summary = 0.0
+    tps_state: dict = {}  # состояние read_decode_tps (prev-метрики, время генерации)
 
     while True:
         online, model, latency_ms = await poll_engine(session)
         gpu_pct = read_vram_pct()
         temp_c = read_temp_c()
         power_w = read_power_w()
+        tps_point = await read_decode_tps(session, tps_state)
 
         # --- точка серии: ttft = latency движка, gpu = HBM2 %,
-        #     sessions = ESTABLISHED-соединения на 8080 + базовая 1 при ONLINE ---
+        #     sessions = ESTABLISHED-соединения на 8080 + базовая 1 при ONLINE,
+        #     tps = скорость генерации (tok/s) ---
         ttft_point = latency_ms if (online and latency_ms is not None) else 0.0
         gpu_point = gpu_pct if gpu_pct is not None else 0.0
         sessions_point = count_established_8080() + (1 if online else 0)
-        bridge.push_series(ttft_point, gpu_point, sessions_point)
+        bridge.push_series(ttft_point, gpu_point, sessions_point, tps_point)
 
         # --- события в logs (edge-триггер, без спама) ---
         if prev_online is None or online != prev_online:
@@ -298,8 +456,9 @@ async def telemetry_loop(bridge: Bridge, session: aiohttp.ClientSession):
             g = f"{gpu_pct:.0f}%" if gpu_pct is not None else "—"
             t = f"{temp_c:.0f} °C" if temp_c is not None else "—"
             p = f"{power_w:.0f} W" if power_w is not None else "—"
+            tps_s = f"{tps_point:.0f} tok/s" if tps_point else "—"
             await bridge.broadcast(
-                bridge.log_packet("info", f"Телеметрия · движок {status} · {lat} · HBM2 {g} · {t} · {p}")
+                bridge.log_packet("info", f"Телеметрия · движок {status} · {lat} · HBM2 {g} · {t} · {p} · {tps_s}")
             )
 
         # --- снимок серии ---

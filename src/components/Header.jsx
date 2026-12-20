@@ -1,5 +1,6 @@
 import { motion, useReducedMotion } from 'motion/react'
 import { ENVIRONMENTS } from '../data/mock.js'
+import { LANGS } from '../i18n.js'
 
 const PILL_SPRING = { type: 'spring', stiffness: 420, damping: 34 }
 
@@ -23,7 +24,7 @@ function RefreshIcon({ spinning }) {
   )
 }
 
-export default function Header({ envId, onEnvChange, onRefresh, refreshing, lastUpdated }) {
+export default function Header({ envId, onEnvChange, onRefresh, refreshing, lastUpdated, lang, onLangChange }) {
   const reduce = useReducedMotion()
   return (
     <header className="sticky top-0 z-40 -mx-4 border-b border-hairline bg-ink/85 px-4 backdrop-blur-md sm:-mx-6 sm:px-6">
@@ -45,6 +46,38 @@ export default function Header({ envId, onEnvChange, onRefresh, refreshing, last
         </div>
 
         <div className="ms-auto flex items-center gap-2">
+          {/* Language switch — EN/RU pill (mirrors the environment switch) */}
+          <div
+            role="tablist"
+            aria-label="Language"
+            className="flex items-center gap-0.5 rounded-full border border-hairline bg-panel p-0.5"
+          >
+            {LANGS.map((l) => {
+              const active = l.id === lang
+              return (
+                <button
+                  key={l.id}
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onLangChange(l.id)}
+                  className={`relative rounded-full px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 ${
+                    active ? 'text-text' : 'text-muted hover:text-text'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="lang-pill"
+                      transition={reduce ? { duration: 0 } : PILL_SPRING}
+                      className="absolute inset-0 rounded-full border border-hairline bg-panel-2"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="relative z-10">{l.label}</span>
+                </button>
+              )
+            })}
+          </div>
+
           {/* Environment switch — layoutId pill morphs between options */}
           <div
             role="tablist"

@@ -6,7 +6,7 @@
  * Strata) без правок хука и компонентов.
  *
  * Контракт:
- *   seed(envId) -> { ttft: number[], gpu: number[], sessions: number[] }
+ *   seed(envId) -> { ttft: number[], gpu: number[], sessions: number[], tps: number[] }
  *       начальный снимок метрик окружения (для первой отрисовки до первого события);
  *   start(envId, handlers) -> stop()
  *       подписка на события окружения; handlers: { onSeries(seriesMap), onLogs(batch) };
@@ -20,7 +20,7 @@
  */
 import { makeSeries, makeLogBatch, nextPoint } from './mock.js'
 
-export const METRIC_KEYS = ['ttft', 'gpu', 'sessions']
+export const METRIC_KEYS = ['ttft', 'gpu', 'sessions', 'tps']
 
 function snapshot(envId) {
   return Object.fromEntries(METRIC_KEYS.map((k) => [k, makeSeries(envId, k)]))

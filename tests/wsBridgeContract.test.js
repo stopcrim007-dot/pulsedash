@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createWsTelemetrySource } from '../src/data/wsTelemetrySource.js'
+import { SERIES_LENGTH } from '../src/data/mock.js'
 
 /**
  * Contract test for the gfx906 bridge: verifies that JSON packets in the exact
@@ -36,7 +37,7 @@ FakeWebSocket.instances = []
 const SERIES_PACKET = {
   env: 'local',
   type: 'series',
-  data: { ttft: [142.1, 138.7], gpu: [88.8, 89.1], sessions: [1, 1] },
+  data: { ttft: [142.1, 138.7], gpu: [88.8, 89.1], sessions: [1, 1], tps: [151.2, 149.8] },
 }
 const LOGS_PACKET = {
   env: 'local',
@@ -67,7 +68,12 @@ describe('gfx906 WS bridge <-> TelemetrySource (contract)', () => {
     const { series, ws } = makeSource()
     ws().emit(SERIES_PACKET)
     expect(series).toHaveLength(1)
-    expect(series[0]).toEqual({ ttft: [142.1, 138.7], gpu: [88.8, 89.1], sessions: [1, 1] })
+    expect(series[0]).toEqual({
+      ttft: [142.1, 138.7],
+      gpu: [88.8, 89.1],
+      sessions: [1, 1],
+      tps: [151.2, 149.8],
+    })
   })
 
   it('routes a logs packet to onLogs as a batch of {id, ts, level, msg}', () => {
@@ -92,9 +98,10 @@ describe('gfx906 WS bridge <-> TelemetrySource (contract)', () => {
     expect(ws().sent).toContain(JSON.stringify({ type: 'refresh' }))
   })
 
-  it('seed() returns zeroed arrays on an empty cache and the last snapshot after a series', () => {
+  it('seed() returns zeroed arrays (SERIES_LENGTH, no NaN) on an empty cache and the last snapshot after a series', () => {
     const { source, ws } = makeSource()
-    expect(source.seed()).toEqual({ ttft: [], gpu: [], sessions: [] })
+    const zeros = new Array(SERIES_LENGTH).fill(0)
+    expect(source.seed()).toEqual({ ttft: zeros, gpu: zeros, sessions: zeros, tps: zeros })
     ws().emit(SERIES_PACKET)
     expect(source.seed()).toEqual(SERIES_PACKET.data)
   })
