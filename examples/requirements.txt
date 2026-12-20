@@ -1,0 +1,3 @@
+# Зависимости WebSocket-моста gfx906 (examples/gfx906_ws_bridge.py).
+# Используется только stdlib + aiohttp — ничего heavier не требуется.
+aiohttp>=3.9

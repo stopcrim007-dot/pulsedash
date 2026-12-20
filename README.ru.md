@@ -6,7 +6,7 @@
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
-[![Vitest](https://img.shields.io/badge/tests-14_passing-729B1B?logo=vitest&logoColor=white)](tests/)
+[![Vitest](https://img.shields.io/badge/tests-21_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 ![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-online-brightgreen?logo=github&logoColor=white)](https://stopcrim007-dot.github.io/pulsedash/)
 
@@ -46,7 +46,7 @@ npm install
 npm run dev          # http://localhost:5173
 
 # тесты (vitest + jsdom + @testing-library/react)
-npm test             # 14/14 пройдено
+npm test             # 21/21 пройдено
 
 # production-сборка
 npm run build
@@ -127,6 +127,41 @@ export function createWsTelemetrySource({ url, retryMs = 2000 }) {
   }
 }
 ```
+
+## Живая телеметрия с AMD Instinct MI50 (gfx906)
+
+PulseNode может показывать **реальную** телеметрию вместо мока: небольшой
+WebSocket-мост (`examples/gfx906_ws_bridge.py`) считывает занятость HBM2,
+температуру и мощность напрямую из sysfs (без `rocm-smi --showmemuse` — на gfx906
+он отдаёт N/A), опрашивает локальный инференс-сервер (**Strata** / **Ruby 2.1.3**,
+порт 8080) и стримит всё по WebSocket-контракту `TelemetrySource`.
+
+**Запуск моста (одна команда):**
+
+```bash
+pip install -r examples/requirements.txt   # только aiohttp
+python3 examples/gfx906_ws_bridge.py       # → ws://127.0.0.1:8765/stream
+```
+
+**Подключение в `src/App.jsx`** (замена мока на WS-адаптер):
+
+```jsx
+import { useMemo } from 'react'
+import { useLiveMetrics } from './hooks/useLiveMetrics.js'
+import { createWsTelemetrySource } from './data/wsTelemetrySource.js'
+
+// внутри App():
+const source = useMemo(
+  () => createWsTelemetrySource({ url: 'ws://127.0.0.1:8765/stream' }),
+  [],
+)
+const { series, logs, refresh } = useLiveMetrics('local', source)
+```
+
+Мост эмитит пакеты `{"env":"local","type":"series","data":{ttft,gpu,sessions}}` и
+`{"env":"local","type":"logs","data":[{id,ts,level,msg}]}`. Он логирует смену статуса
+движка, температуру GPU выше 75 °C и HBM2 выше 90 %, а также поддерживает команду
+`refresh` от кнопки обновления дашборда.
 
 ## Структура проекта
 

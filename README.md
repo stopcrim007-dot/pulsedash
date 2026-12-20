@@ -6,7 +6,7 @@
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
-[![Vitest](https://img.shields.io/badge/tests-14_passing-729B1B?logo=vitest&logoColor=white)](tests/)
+[![Vitest](https://img.shields.io/badge/tests-21_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 ![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-online-brightgreen?logo=github&logoColor=white)](https://stopcrim007-dot.github.io/pulsedash/)
 
@@ -46,7 +46,7 @@ npm install
 npm run dev          # http://localhost:5173
 
 # tests (vitest + jsdom + @testing-library/react)
-npm test             # 14/14 passing
+npm test             # 21/21 passing
 
 # production build
 npm run build
@@ -127,6 +127,41 @@ export function createWsTelemetrySource({ url, retryMs = 2000 }) {
   }
 }
 ```
+
+## Live Telemetry from AMD Instinct MI50 (gfx906)
+
+PulseNode can show **real** telemetry instead of the mock: a small WebSocket bridge
+(`examples/gfx906_ws_bridge.py`) reads HBM2 usage, temperature, and power straight
+from sysfs (no `rocm-smi --showmemuse` — it returns N/A on gfx906), polls the local
+inference server (**Strata** / **Ruby 2.1.3**, port 8080), and streams everything
+over the `TelemetrySource` WebSocket contract.
+
+**Run the bridge (one command):**
+
+```bash
+pip install -r examples/requirements.txt   # aiohttp only
+python3 examples/gfx906_ws_bridge.py       # → ws://127.0.0.1:8765/stream
+```
+
+**Wire it up in `src/App.jsx`** (swap the mock for the WS adapter):
+
+```jsx
+import { useMemo } from 'react'
+import { useLiveMetrics } from './hooks/useLiveMetrics.js'
+import { createWsTelemetrySource } from './data/wsTelemetrySource.js'
+
+// inside App():
+const source = useMemo(
+  () => createWsTelemetrySource({ url: 'ws://127.0.0.1:8765/stream' }),
+  [],
+)
+const { series, logs, refresh } = useLiveMetrics('local', source)
+```
+
+The bridge emits `{"env":"local","type":"series","data":{ttft,gpu,sessions}}` and
+`{"env":"local","type":"logs","data":[{id,ts,level,msg}]}` packets. It logs engine
+status changes, GPU temperature above 75 °C, and HBM2 above 90 %, and it honours the
+`refresh` command from the dashboard's refresh button.
 
 ## Project Layout
 
