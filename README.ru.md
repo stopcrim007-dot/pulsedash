@@ -181,11 +181,6 @@ tests/                       vitest: контракт, фильтрация, к�
 docs/assets/                 скриншоты для README
 ```
 
-## Лицензия
-
-[MIT © 2026](LICENSE)
----
-
 ## Экосистема Aurora · Dev & R&D
 
 Проект входит в единый стек инструментов для локального инференса LLM, телеметрии оборудования и отказоустойчивой инфраструктуры от [@stopcrim007-dot](https://github.com/stopcrim007-dot):
@@ -198,3 +193,7 @@ docs/assets/                 скриншоты для README
 - **[auto-vps-vpn](https://github.com/stopcrim007-dot/auto-vps-vpn)** — CLI-утилита развёртывания dual-stack шлюза (`VLESS+REALITY` + `Hysteria 2`) с резервированием через Cloudflare Tunnel.
 
 **Живая телеметрия станции и запросы на R&D:** [@aurora_devbot](https://t.me/aurora_devbot) · `info@radarlot.ru`
+
+## Лицензия
+
+[MIT © 2026](LICENSE)

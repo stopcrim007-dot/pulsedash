@@ -182,11 +182,6 @@ tests/                       vitest: contract, filtering, palette keys
 docs/assets/                 README screenshots
 ```
 
-## License
-
-[MIT © 2026](LICENSE)
----
-
 ## Aurora · Dev & R&D Ecosystem
 
 Part of an integrated open-source stack for local LLM inference, hardware telemetry, and resilient self-hosted infrastructure by [@stopcrim007-dot](https://github.com/stopcrim007-dot):
@@ -199,3 +194,7 @@ Part of an integrated open-source stack for local LLM inference, hardware teleme
 - **[auto-vps-vpn](https://github.com/stopcrim007-dot/auto-vps-vpn)** — One-command dual-stack `VLESS+REALITY` + `Hysteria 2` deployment CLI with Cloudflare Tunnel failover.
 
 **Live Station Telemetry & R&D Inquiries:** [@aurora_devbot](https://t.me/aurora_devbot) · `info@radarlot.ru`
+
+## License
+
+[MIT © 2026](LICENSE)
