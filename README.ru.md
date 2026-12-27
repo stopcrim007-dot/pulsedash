@@ -6,10 +6,10 @@
 
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
-[![Vitest](https://img.shields.io/badge/tests-21_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 ![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
-[![Telegram: @aurora_devbot](https://img.shields.io/badge/Telegram-@aurora__devbot-2CA5E0)](https://t.me/aurora_devbot)
+[![Vitest](https://img.shields.io/badge/tests-21_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-online-brightgreen?logo=github&logoColor=white)](https://stopcrim007-dot.github.io/pulsedash/)
+[![Telegram: @aurora_devbot](https://img.shields.io/badge/Telegram-@aurora__devbot-2CA5E0)](https://t.me/aurora_devbot)
 
 PulseNode — одноэкранный операционный дашборд, который показывает, что прямо
 сейчас делает ваш парк LLM-инференса и AI-агенты: time-to-first-token, загрузка
