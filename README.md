@@ -1,5 +1,7 @@
 **English** | [Русский](README.ru.md)
 
+![PULSENODE](docs/assets/banner.svg)
+
 # PulseNode
 
 

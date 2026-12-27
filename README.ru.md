@@ -1,5 +1,7 @@
 [English](README.md) | **Русский**
 
+![PULSENODE](docs/assets/banner.svg)
+
 # PulseNode
 
 > **Операционный дашборд телеметрии для AI-агентов и LLM-нод**
