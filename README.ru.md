@@ -1,6 +1,6 @@
-# PulseNode
-
 [English](README.md) | **Русский**
+
+# PulseNode
 
 > **Операционный дашборд телеметрии для AI-агентов и LLM-нод**
 
@@ -8,6 +8,7 @@
 [![React + Vite](https://img.shields.io/badge/React_19-Vite_8-61DAFB?logo=react&logoColor=white)](https://vite.dev)
 [![Vitest](https://img.shields.io/badge/tests-21_passing-729B1B?logo=vitest&logoColor=white)](tests/)
 ![JS ESM](https://img.shields.io/badge/JS-ESM-3776AB?logo=javascript&logoColor=white)
+[![Telegram: @aurora_devbot](https://img.shields.io/badge/Telegram-@aurora__devbot-2CA5E0)](https://t.me/aurora_devbot)
 [![Live Demo](https://img.shields.io/badge/Live_Demo-online-brightgreen?logo=github&logoColor=white)](https://stopcrim007-dot.github.io/pulsedash/)
 
 PulseNode — одноэкранный операционный дашборд, который показывает, что прямо
@@ -181,3 +182,17 @@ docs/assets/                 скриншоты для README
 ## Лицензия
 
 [MIT © 2026](LICENSE)
+---
+
+## Экосистема Aurora · Dev & R&D
+
+Проект входит в единый стек инструментов для локального инференса LLM, телеметрии оборудования и отказоустойчивой инфраструктуры от [@stopcrim007-dot](https://github.com/stopcrim007-dot):
+
+- **[VegaPulse](https://github.com/stopcrim007-dot/VegaPulse)** — кастомный C++20/HIP движок инференса для двух AMD `gfx906` (`TP=2`, `PP=2`, DFlash-2 на `45.19 tok/s`).
+- **[strata-qwen4-gfx906-ubuntu26-guide](https://github.com/stopcrim007-dot/strata-qwen4-gfx906-ubuntu26-guide)** — официальный гайд в документации Strata Manager (PR #279) и бенчмарки `Qwen4-35B-A3B` на двух MI50 (контекст `131K–1M`).
+- **[strata-gfx906-ubuntu26-guide](https://github.com/stopcrim007-dot/strata-gfx906-ubuntu26-guide)** — базовое руководство по запуску `Qwen3.8-Flash-Next` (`IQ3_XXS`, DFlash2) на `gfx906` и Ubuntu 26.04.
+- **[pulsedash](https://github.com/stopcrim007-dot/pulsedash)** — операционный дашборд телеметрии (`TTFT`, загрузка HBM2, логи агентов) для локальных LLM-узлов.
+- **[aurora-gateway-oss](https://github.com/stopcrim007-dot/aurora-gateway-oss)** — отказоустойчивый асинхронный Telegram-шлюз на Python с витриной GPU-телеметрии и админ-панелью.
+- **[auto-vps-vpn](https://github.com/stopcrim007-dot/auto-vps-vpn)** — CLI-утилита развёртывания dual-stack шлюза (`VLESS+REALITY` + `Hysteria 2`) с резервированием через Cloudflare Tunnel.
+
+**Живая телеметрия станции и запросы на R&D:** [@aurora_devbot](https://t.me/aurora_devbot) · `info@radarlot.ru`
